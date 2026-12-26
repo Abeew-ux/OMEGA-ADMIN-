@@ -1,0 +1,24 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Admin Oméga</title><style>
+body{margin:0 auto;max-width:520px;padding:16px;background:#08309a;color:#fff;font:16px system-ui}h1,h2{color:#ffc61a}
+input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;border-radius:12px;border:0;margin-bottom:8px}button{background:#d3171f;color:#fff;font-weight:700}
+article{background:#0c3fbb;border:2px solid #ffc61a;border-radius:16px;padding:12px;margin-bottom:12px}img{max-width:120px;border-radius:8px}label{display:block}a{color:#ffc61a}
+</style></head><body><h1>Admin Oméga</h1><p id="m" role="alert"></p>
+<div id="log"><input id="em" type="tel" inputmode="tel" placeholder="Numéro (8 chiffres)" aria-label="Numéro"><input id="pw" type="password" placeholder="Mot de passe" aria-label="Mot de passe"><button onclick="login()">Se connecter</button></div>
+<div id="adm" hidden><h2>Nouveau produit</h2><article id="new"></article><h2>Produits</h2><div id="list"></div></div><a href="index.html">Retour à la boutique</a>
+<script>
+const U="https://klrjzpomhoiabykyfecy.supabase.co",K="sb_publishable_qDB_wRWekmnxbYpLv1e9GA_hePM-RoC",$=i=>document.getElementById(i);let T="";
+const esc=t=>String(t??"").replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const say=t=>{$("m").textContent=t;scrollTo(0,0)};
+async function api(path,o={}){const r=await fetch(U+path,{...o,headers:{apikey:K,...(T?{Authorization:"Bearer "+T}:{}),...o.headers}});const d=await r.json().catch(()=>null);if(!r.ok)throw Error(d&&(d.message||d.msg||d.error_description)||"Erreur "+r.status);return d}
+const json=(method,b)=>({method,headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify(b)});
+async function login(){try{const d=await api("/auth/v1/token?grant_type=password",json("POST",{email:$("em").value.replace(/\D/g,"").slice(-8)+"@omega.example.com",password:$("pw").value}));T=d.access_token;
+if(!(await api("/rest/v1/omega_admins?select=user_id")).length){T="";return say("Ce compte n’est pas administrateur.")}
+$("log").hidden=true;$("adm").hidden=false;say("");list()}catch(e){say("Connexion impossible : "+e.message)}}
+const form=x=>`<input class="n" placeholder="Nom" aria-label="Nom" value="${esc(x.nom)}"><select class="c" aria-label="Catégorie">${["Poissons","Volailles","Découpes"].map(c=>`<option ${c==x.categorie?"selected":""}>${c}</option>`).join("")}</select><input class="p" type="number" min="0" placeholder="Prix en FCFA" aria-label="Prix en FCFA" value="${x.prix??""}">${x.image?`<img src="${esc(x.image)}" alt="">`:""}<label>Photo <input class="f" type="file" accept="image/*"></label><label><input class="a" type="checkbox" style="width:auto" ${x.actif===false?"":"checked"}> Visible dans la boutique</label><button onclick="send(this,${x.id||0})">Enregistrer</button>`;
+async function list(){try{$("new").innerHTML=form({});$("list").innerHTML=(await api("/rest/v1/omega_produits?select=*&order=id")).map(x=>`<article>${form(x)}</article>`).join("")}catch(e){say(e.message)}}
+async function photo(f){const i=await createImageBitmap(f),k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.82)),name=Date.now()+".jpg";await api("/storage/v1/object/omega-photos/"+name,{method:"POST",headers:{"Content-Type":"image/jpeg"},body:blob});return U+"/storage/v1/object/public/omega-photos/"+name}
+async function send(b,id){const a=b.closest("article"),q=c=>a.querySelector(c);const d={nom:q(".n").value.trim(),categorie:q(".c").value,prix:q(".p").value===""?null:Math.round(+q(".p").value),actif:q(".a").checked};
+if(!d.nom)return say("Écrivez le nom du produit.");b.disabled=true;
+try{if(q(".f").files[0])d.image=await photo(q(".f").files[0]);const r=await api("/rest/v1/omega_produits"+(id?"?id=eq."+id:""),json(id?"PATCH":"POST",d));if(!r.length)throw Error("aucune modification");await list();say("Enregistré : "+d.nom)}catch(e){say("Échec : "+e.message)}b.disabled=false}
+</script></body></html>
